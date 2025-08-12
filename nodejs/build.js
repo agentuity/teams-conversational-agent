@@ -1,6 +1,6 @@
 const esbuild = require('esbuild');
 esbuild.build({
-    entryPoints: ['index.js'],
+    entryPoints: ['index.ts'],
     bundle: true,
     platform: 'node',
     outfile: 'dist/index.js'

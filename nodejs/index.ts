@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
-// index.js is used to setup and configure your bot
+// index.ts is used to setup and configure your bot
 
 // @copilot-mode: agent
 // @model: gpt-4o
@@ -9,40 +9,41 @@
 // @analysis-type: code-quality, test-coverage
 
 // Import required packages
-const path = require('path');
+import path from 'path';
+import dotenv from 'dotenv';
+import restify from 'restify';
 
 // Read botFilePath and botFileSecret from .env file.
 const ENV_FILE = path.join(__dirname, '.env');
-require('dotenv').config({ path: ENV_FILE });
-
-const restify = require('restify');
+dotenv.config({ path: ENV_FILE });
 
 // Import required bot services.
 // See https://aka.ms/bot-services to learn more about the different parts of a bot.
-const {
+import {
     CloudAdapter,
-    ConfigurationBotFrameworkAuthentication
-} = require('botbuilder');
+    ConfigurationBotFrameworkAuthentication,
+    TurnContext
+} from 'botbuilder';
 
-const { TeamsConversationBot } = require('./bots/teamsConversationBot');
+import { TeamsConversationBot } from './bots/teamsConversationBot';
 
-const botFrameworkAuthentication = new ConfigurationBotFrameworkAuthentication(process.env);
+const botFrameworkAuthentication = new ConfigurationBotFrameworkAuthentication(process.env as any);
 
 // Create adapter.
 // See https://aka.ms/about-bot-adapter to learn more about adapters.
 const adapter = new CloudAdapter(botFrameworkAuthentication);
 
-adapter.onTurnError = async (context, error) => {
+adapter.onTurnError = async (context: TurnContext, error: unknown) => {
     // This check writes out errors to console log .vs. app insights.
     // NOTE: In production environment, you should consider logging this to Azure
     //       application insights. See https://aka.ms/bottelemetry for telemetry
     //       configuration instructions.
-    console.error(`\n [onTurnError] unhandled error: ${ error }`);
+    console.error(`\n [onTurnError] unhandled error: ${String(error)}`);
 
     // Send a trace activity, which will be displayed in Bot Framework Emulator
     await context.sendTraceActivity(
         'OnTurnError Trace',
-        `${ error }`,
+        `${String(error)}`,
         'https://www.botframework.com/schemas/error',
         'TurnError'
     );

@@ -6,22 +6,49 @@
 // @tech-stack: nodejs, teams, bot-framework
 // @analysis-type: code-quality, test-coverage
 
-const {
+import {
     ActionTypes,
     CardFactory,
     MessageFactory,
     TeamsActivityHandler,
     TeamsInfo,
     TurnContext,
-    ActivityTypes
-} = require('botbuilder');
-const TextEncoder = require('util').TextEncoder;
-const ACData = require('adaptivecards-templating');
-const AdaptiveCardTemplate = require('../resources/UserMentionCardTemplate.json');
-const ImmersiveReaderCardTemplate = require('../resources/ImmersiveReaderCard.json');
+    ActivityTypes,
+    BotFrameworkAdapter,
+    ConversationReference,
+    BotFrameworkAdapterSettings,
+    TeamsChannelAccount,
+    ConversationParameters
+} from 'botbuilder';
+import { TextEncoder } from 'util';
+import ACData from 'adaptivecards-templating';
+import AdaptiveCardTemplate from '../resources/UserMentionCardTemplate.json';
+import ImmersiveReaderCardTemplate from '../resources/ImmersiveReaderCard.json';
+
+interface MemberData {
+    id: string;
+    name: string;
+    givenName?: string;
+    surname?: string;
+    aadObjectId: string;
+    userPrincipalName?: string;
+    messageId?: string;
+}
+
+interface CardActionData {
+    count: number;
+}
+
+interface FeedbackActionValue {
+    actionValue: {
+        reaction: string;
+        feedback: string;
+    };
+}
+
 let counter = 0;
-let users = [];
-let teamMemberDetails = [];
+let users: string[] = [];
+let teamMemberDetails: MemberData[] = [];
 
 class TeamsConversationBot extends TeamsActivityHandler {
     constructor() {
@@ -68,18 +95,6 @@ class TeamsConversationBot extends TeamsActivityHandler {
             await next();
         });
 
-        this.onMembersAddedActivity(async (context, next) => {
-            await Promise.all((context.activity.membersAdded || []).map(async (member) => {
-                if (member.id !== context.activity.recipient.id && context.activity.conversation.conversationType !== 'personal') {
-                    await context.sendActivity(
-                        `Welcome to the team ${ member.givenName } ${ member.surname }`
-                    );
-                }
-            }));
-
-            await next();
-        });
-
         this.onReactionsAdded(async (context) => {
             await Promise.all((context.activity.reactionsAdded || []).map(async (reaction) => {
                 const newReaction = `You reacted with '${ reaction.type }' to the following message: '${ context.activity.replyToId }'`;
@@ -98,11 +113,11 @@ class TeamsConversationBot extends TeamsActivityHandler {
 
         // Invoked when user read the message sent by bot in personal scope.
         this.onTeamsReadReceiptEvent(async (readReceiptInfo, turnContext, next) => {
-            const memberDetails = teamMemberDetails.find(member => member.aadObjectId === turnContext._activity.from.aadObjectId);
-            if (memberDetails && readReceiptInfo.isMessageRead(memberDetails.messageId)) {
+            const memberDetails = teamMemberDetails.find(member => member.aadObjectId === turnContext.activity.from.aadObjectId);
+            if (memberDetails && readReceiptInfo.isMessageRead(memberDetails.messageId!)) {
                 users.push(memberDetails.name);
                 counter++;
-                teamMemberDetails = teamMemberDetails.filter(member => member.aadObjectId !== turnContext._activity.from.aadObjectId);
+                teamMemberDetails = teamMemberDetails.filter(member => member.aadObjectId !== turnContext.activity.from.aadObjectId);
             }
         });
 
@@ -127,7 +142,17 @@ class TeamsConversationBot extends TeamsActivityHandler {
         });
     }
 
-    async sendAIMessage(context) {
+    protected async onMembersAddedActivity(membersAdded: any[], context: TurnContext): Promise<void> {
+        await Promise.all((membersAdded || []).map(async (member) => {
+            if (member.id !== context.activity.recipient.id && context.activity.conversation.conversationType !== 'personal') {
+                await context.sendActivity(
+                    `Welcome to the team ${ member.givenName } ${ member.surname }`
+                );
+            }
+        }));
+    }
+
+    async sendAIMessage(context: TurnContext): Promise<void> {
         await context.sendActivity({
             type: ActivityTypes.Message,
             text: 'Hey I\'m a friendly AI bot. This message is generated via AI [1]',
@@ -169,7 +194,7 @@ class TeamsConversationBot extends TeamsActivityHandler {
         });
     }
 
-    async addAILabel(turnContext) {
+    async addAILabel(turnContext: TurnContext): Promise<void> {
         await turnContext.sendActivity({
             type: ActivityTypes.Message,
             text: 'Hey I\'m a friendly AI bot. This message is generated via AI',
@@ -184,7 +209,7 @@ class TeamsConversationBot extends TeamsActivityHandler {
         });
     }
 
-    async addSensitivityLabel(turnContext) {
+    async addSensitivityLabel(turnContext: TurnContext): Promise<void> {
         await turnContext.sendActivity({
             type: ActivityTypes.Message,
             text: 'This is an example for sensitivity label that help users identify the confidentiality of a message',
@@ -203,7 +228,7 @@ class TeamsConversationBot extends TeamsActivityHandler {
         });
     }
 
-    async addFeedbackButtons(turnContext) {
+    async addFeedbackButtons(turnContext: TurnContext): Promise<void> {
         await turnContext.sendActivity({
             type: ActivityTypes.Message,
             text: 'This is an example for Feedback buttons that helps to provide feedback for a bot message',
@@ -213,7 +238,7 @@ class TeamsConversationBot extends TeamsActivityHandler {
         });
     }
 
-    async addCitations(turnContext) {
+    async addCitations(turnContext: TurnContext): Promise<void> {
         await turnContext.sendActivity({
             type: ActivityTypes.Message,
             text: 'Hey I\'m a friendly AI bot. This message is generated through AI [1]', // cite with [1],
@@ -252,7 +277,7 @@ class TeamsConversationBot extends TeamsActivityHandler {
     }
 
     // Checks the count of members who have read the message sent by MessageAllMembers command.
-    async checkReadUserCount(turnContext) {
+    async checkReadUserCount(turnContext: TurnContext): Promise<void> {
         if (users.length !== 0 && users.length !== undefined) {
             const userList = Array.from(users).join(', ');
             await turnContext.sendActivity(`Number of members read the message: ${ counter }\n\nMembers: ${ userList }`);
@@ -261,11 +286,12 @@ class TeamsConversationBot extends TeamsActivityHandler {
         }
     }
 
-    async onInvokeActivity(context) {
+    async onInvokeActivity(context: TurnContext): Promise<any> {
         try {
             switch (context.activity.name) {
             case 'message/submitAction':
-                return await context.sendActivity('Provided reaction : ' + context.activity.value.actionValue.reaction + '<br> Feedback : ' + JSON.parse(context.activity.value.actionValue.feedback).feedbackText);
+                const actionValue = context.activity.value as FeedbackActionValue;
+                return await context.sendActivity('Provided reaction : ' + actionValue.actionValue.reaction + '<br> Feedback : ' + JSON.parse(actionValue.actionValue.feedback).feedbackText);
             default:
                 return {
                     status: 200,
@@ -282,7 +308,7 @@ class TeamsConversationBot extends TeamsActivityHandler {
     }
 
     // Resets the check count of members who have read the message sent by MessageAllMembers command.
-    async resetReadUserCount(turnContext) {
+    async resetReadUserCount(turnContext: TurnContext): Promise<void> {
         teamMemberDetails = [];
         counter = 0;
         users = [];
@@ -298,7 +324,7 @@ class TeamsConversationBot extends TeamsActivityHandler {
          }
     } */
 
-    async cardActivityAsync(context, isUpdate) {
+    async cardActivityAsync(context: TurnContext, isUpdate: boolean): Promise<void> {
         const cardActions = [
             {
                 type: ActionTypes.MessageBack,
@@ -387,8 +413,8 @@ class TeamsConversationBot extends TeamsActivityHandler {
         }
     }
 
-    async sendUpdateCard(context, cardActions) {
-        const data = context.activity.value;
+    async sendUpdateCard(context: TurnContext, cardActions: any[]): Promise<void> {
+        const data = context.activity.value as CardActionData;
         data.count += 1;
         cardActions.push({
             type: ActionTypes.MessageBack,
@@ -402,14 +428,13 @@ class TeamsConversationBot extends TeamsActivityHandler {
             null,
             cardActions
         );
-        card.id = context.activity.replyToId;
         const message = MessageFactory.attachment(card);
         message.id = context.activity.replyToId;
         await context.updateActivity(message);
     }
 
-    async sendWelcomeCard(context, cardActions) {
-        const initialValue = {
+    async sendWelcomeCard(context: TurnContext, cardActions: any[]): Promise<void> {
+        const initialValue: CardActionData = {
             count: 0
         };
         cardActions.push({
@@ -427,7 +452,7 @@ class TeamsConversationBot extends TeamsActivityHandler {
         await context.sendActivity(MessageFactory.attachment(card));
     }
 
-    async getSingleMember(context) {
+    async getSingleMember(context: TurnContext): Promise<void> {
         try {
             const member = await TeamsInfo.getMember(
                 context,
@@ -435,25 +460,27 @@ class TeamsConversationBot extends TeamsActivityHandler {
             );
             const message = MessageFactory.text(`You are: ${ member.name }`);
             await context.sendActivity(message);
-        } catch (e) {
+        } catch (e: any) {
             if (e.code === 'MemberNotFoundInConversation') {
-                return context.sendActivity(MessageFactory.text('Member not found.'));
+                await context.sendActivity(MessageFactory.text('Member not found.'));
+                return;
             } else {
                 throw e;
             }
         }
     }
 
-    async mentionAdaptiveCardActivityAsync(context) {
+    async mentionAdaptiveCardActivityAsync(context: TurnContext): Promise<void> {
         var member;
         try {
             member = await TeamsInfo.getMember(
                 context,
                 context.activity.from.id
             );
-        } catch (e) {
+        } catch (e: any) {
             if (e.code === 'MemberNotFoundInConversation') {
-                return context.sendActivity(MessageFactory.text('Member not found.'));
+                await context.sendActivity(MessageFactory.text('Member not found.'));
+                return;
             } else {
                 throw e;
             }
@@ -475,7 +502,7 @@ class TeamsConversationBot extends TeamsActivityHandler {
         });
     }
 
-    async mentionActivityAsync(context) {
+    async mentionActivityAsync(context: TurnContext): Promise<void> {
         const mention = {
             mentioned: context.activity.from,
             text: `<at>${ new TextEncoder().encode(
@@ -489,32 +516,34 @@ class TeamsConversationBot extends TeamsActivityHandler {
         await context.sendActivity(replyActivity);
     }
 
-    async getImmersivereaderCard(context) {
+    async getImmersivereaderCard(context: TurnContext): Promise<void> {
         await context.sendActivity({ attachments: [CardFactory.adaptiveCard(ImmersiveReaderCardTemplate)] });
     }
 
-    async deleteCardActivityAsync(context) {
+    async deleteCardActivityAsync(context: TurnContext): Promise<void> {
         await context.deleteActivity(context.activity.replyToId);
     }
 
-    async messageAllMembersAsync(context, isAadId) {
+    async messageAllMembersAsync(context: TurnContext, isAadId: boolean): Promise<void> {
         const members = await this.getPagedMembers(context);
         await this.resetReadUserCount(context);
 
         await Promise.all(members.map(async (member) => {
             const message = MessageFactory.text(
-                `Hello ${ member.givenName } ${ member.surname }. I'm a Teams conversation bot.`
+                `Hello ${ member.givenName || 'User' } ${ member.surname || '' }. I'm a Teams conversation bot.`
             );
 
-            const convoParams = {
-                members: [isAadId ? { id: member.aadObjectId } : { id: member.id }],
+            const convoParams: ConversationParameters = {
+                members: [isAadId ? { id: member.aadObjectId, name: member.name || 'User' } : { id: member.id, name: member.name || 'User' }],
                 isGroup: false,
                 bot: context.activity.recipient,
-                tenantId: context.activity.conversation.tenantId
+                tenantId: context.activity.conversation.tenantId,
+                activity: context.activity,
+                channelData: {}
             };
 
             await context.adapter.createConversationAsync(
-                process.env.MicrosoftAppId,
+                process.env.MicrosoftAppId!,
                 context.activity.channelId,
                 context.activity.serviceUrl,
                 null,
@@ -523,7 +552,7 @@ class TeamsConversationBot extends TeamsActivityHandler {
                     const ref = TurnContext.getConversationReference(context.activity);
 
                     await context.adapter.continueConversationAsync(
-                        process.env.MicrosoftAppId,
+                        process.env.MicrosoftAppId!,
                         ref,
                         async (context) => {
                             var messageId = await context.sendActivity(message);
@@ -536,9 +565,9 @@ class TeamsConversationBot extends TeamsActivityHandler {
         await context.sendActivity(MessageFactory.text('All messages have been sent.'));
     }
 
-    async getPagedMembers(context) {
-        let continuationToken;
-        const members = [];
+    async getPagedMembers(context: TurnContext): Promise<MemberData[]> {
+        let continuationToken: string | undefined;
+        const members: MemberData[] = [];
 
         do {
             const page = await TeamsInfo.getPagedMembers(
@@ -549,13 +578,20 @@ class TeamsConversationBot extends TeamsActivityHandler {
 
             continuationToken = page.continuationToken;
 
-            members.push(...page.members);
+            members.push(...page.members.map(member => ({
+                id: member.id,
+                name: member.name,
+                givenName: member.givenName,
+                surname: member.surname,
+                aadObjectId: member.aadObjectId,
+                userPrincipalName: member.userPrincipalName
+            })));
         } while (continuationToken !== undefined);
 
         return members;
     }
 
-    async onTeamsChannelCreated(context) {
+    async onTeamsChannelCreated(context: TurnContext): Promise<void> {
         const card = CardFactory.heroCard(
             'Channel Created',
             `${ context.activity.channelData.channel.name } is new the Channel created`
@@ -564,7 +600,7 @@ class TeamsConversationBot extends TeamsActivityHandler {
         await context.sendActivity(message);
     }
 
-    async onTeamsChannelRenamed(context) {
+    async onTeamsChannelRenamed(context: TurnContext): Promise<void> {
         const card = CardFactory.heroCard(
             'Channel Renamed',
             `${ context.activity.channelData.channel.name } is the new Channel name`
@@ -573,7 +609,7 @@ class TeamsConversationBot extends TeamsActivityHandler {
         await context.sendActivity(message);
     }
 
-    async onTeamsChannelDeleted(context) {
+    async onTeamsChannelDeleted(context: TurnContext): Promise<void> {
         const card = CardFactory.heroCard(
             'Channel Deleted',
             `${ context.activity.channelData.channel.name } is deleted`
@@ -582,7 +618,7 @@ class TeamsConversationBot extends TeamsActivityHandler {
         await context.sendActivity(message);
     }
 
-    async onTeamsChannelRestored(context) {
+    async onTeamsChannelRestored(context: TurnContext): Promise<void> {
         const card = CardFactory.heroCard(
             'Channel Restored',
             `${ context.activity.channelData.channel.name } is the Channel restored`
@@ -591,14 +627,14 @@ class TeamsConversationBot extends TeamsActivityHandler {
         await context.sendActivity(message);
     }
 
-    async onTeamsTeamRenamed(context) {
+    async onTeamsTeamRenamed(context: TurnContext): Promise<void> {
         const card = CardFactory.heroCard(
             'Team Renamed',
-            `${ context.activity.channelData.team.name } is the new Team name`
+            `${ (context.activity.channelData as any).team.name } is the new Team name`
         );
         const message = MessageFactory.attachment(card);
         await context.sendActivity(message);
     }
 }
 
-module.exports.TeamsConversationBot = TeamsConversationBot;
+export { TeamsConversationBot };
