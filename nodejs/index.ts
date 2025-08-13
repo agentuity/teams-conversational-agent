@@ -1,71 +1,56 @@
-// Copyright (c) Microsoft Corporation. All rights reserved.
-// Licensed under the MIT License.
+import { runner } from '@agentuity/sdk';
 
-// index.ts is used to setup and configure your bot
+declare global {
+  namespace NodeJS {
+    interface Process {
+      isBun: boolean;
+    }
+  }
+}
 
-// @copilot-mode: agent
-// @model: gpt-4o
-// @tech-stack: nodejs, teams, bot-framework
-// @analysis-type: code-quality, test-coverage
 
-// Import required packages
-import path from 'path';
-import dotenv from 'dotenv';
-import restify from 'restify';
+if (!process.env.AGENTUITY_API_KEY && !process.env.AGENTUITY_SDK_KEY) {
+  console.error(
+    '\x1b[31m[ERROR] AGENTUITY_SDK_KEY is not set. This should have been set automatically by the Agentuity CLI or picked up from the .env file.\x1b[0m'
+  );
 
-// Read botFilePath and botFileSecret from .env file.
-const ENV_FILE = path.join(__dirname, '.env');
-dotenv.config({ path: ENV_FILE });
+  const cmd = process.env._ || '';
 
-// Import required bot services.
-// See https://aka.ms/bot-services to learn more about the different parts of a bot.
-import {
-    CloudAdapter,
-    ConfigurationBotFrameworkAuthentication,
-    TurnContext
-} from 'botbuilder';
-
-import { TeamsConversationBot } from './bots/teamsConversationBot';
-
-const botFrameworkAuthentication = new ConfigurationBotFrameworkAuthentication(process.env as any);
-
-// Create adapter.
-// See https://aka.ms/about-bot-adapter to learn more about adapters.
-const adapter = new CloudAdapter(botFrameworkAuthentication);
-
-adapter.onTurnError = async (context: TurnContext, error: unknown) => {
-    // This check writes out errors to console log .vs. app insights.
-    // NOTE: In production environment, you should consider logging this to Azure
-    //       application insights. See https://aka.ms/bottelemetry for telemetry
-    //       configuration instructions.
-    console.error(`\n [onTurnError] unhandled error: ${String(error)}`);
-
-    // Send a trace activity, which will be displayed in Bot Framework Emulator
-    await context.sendTraceActivity(
-        'OnTurnError Trace',
-        `${String(error)}`,
-        'https://www.botframework.com/schemas/error',
-        'TurnError'
+  if (cmd.endsWith('node')) {
+    console.error(
+      '\x1b[31m[ERROR] Re-run the command with `node --env-file .env index.ts`\x1b[0m'
     );
+  }
 
-    // Uncomment below commented line for local debugging.
-    // await context.sendActivity(`Sorry, it looks like something went wrong. Exception Caught: ${error}`);
-};
+  process.exit(1);
+}
 
-// Create the bot that will handle incoming messages.
-const bot = new TeamsConversationBot(mockAgentuityCtx);
+if (!process.env.AGENTUITY_TRANSPORT_URL) {
+  console.warn(
+    '\x1b[31m[WARN] You are running this agent outside of the Agentuity environment. Any automatic Agentuity features will be disabled.\x1b[0m'
+  );
 
-// Create HTTP server.
-const server = restify.createServer();
-server.use(restify.plugins.bodyParser());
+  if (process.isBun) {
+    console.warn(
+      '\x1b[31m[WARN] Recommend running `agentuity dev` to run your project locally instead of `bun run start`.\x1b[0m'
+    );
+  } else {
+    console.warn(
+      '\x1b[31m[WARN] Recommend running `agentuity dev` to run your project locally instead of `npm start`.\x1b[0m'
+    );
+  }
+}
 
-server.listen(process.env.port || process.env.PORT || 3978, function() {
-    console.log(`\n${ server.name } listening to ${ server.url }`);
-});
+runner(true, import.meta.dirname).catch((err) => {
+  console.log("bobby");
 
-// Listen for incoming requests.
-server.post('/api/messages', async (req, res) => {
-    console.log('Received a request to adapter for processing');
-    // Route received a request to adapter for processing
-    await adapter.process(req, res, (context) => bot.run(context));
+
+  if (err instanceof Error) {
+    console.error(err.message);
+    console.error(err.stack);
+  } else {
+    console.error(err);
+  }
+
+  process.exit(1);
 });
