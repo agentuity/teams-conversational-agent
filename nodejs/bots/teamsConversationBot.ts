@@ -14,16 +14,13 @@ import {
     TeamsInfo,
     TurnContext,
     ActivityTypes,
-    BotFrameworkAdapter,
-    ConversationReference,
-    BotFrameworkAdapterSettings,
-    TeamsChannelAccount,
     ConversationParameters
 } from 'botbuilder';
 import { TextEncoder } from 'util';
 import ACData from 'adaptivecards-templating';
 import AdaptiveCardTemplate from '../resources/UserMentionCardTemplate.json';
 import ImmersiveReaderCardTemplate from '../resources/ImmersiveReaderCard.json';
+import type { AgentContext } from '@agentuity/sdk';
 
 interface MemberData {
     id: string;
@@ -51,12 +48,14 @@ let users: string[] = [];
 let teamMemberDetails: MemberData[] = [];
 
 class TeamsConversationBot extends TeamsActivityHandler {
-    constructor() {
+    constructor(agentuityCtx: AgentContext) {
+        agentuityCtx.logger.info('TeamsConversationBot constructor');
+
         super();
 
         this.onMessage(async (context, next) => {
+            agentuityCtx.logger.info('onMessage', context.activity);
             TurnContext.removeRecipientMention(context.activity);
-
             const text = context.activity.text.trim().toLocaleLowerCase();
             if (text.includes('mention me')) {
                 await this.mentionAdaptiveCardActivityAsync(context);
