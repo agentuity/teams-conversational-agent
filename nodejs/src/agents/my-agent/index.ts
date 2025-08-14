@@ -10,7 +10,7 @@ export default async function Agent(
 ) {
   ctx.logger.info('bobby 1');
   try {
-   const result = await new AgentuityTeamsAdapter(req, resp, ctx, TeamsConversationBot).process()
+   await new AgentuityTeamsAdapter(req, resp, ctx, TeamsConversationBot).process()
   } catch (error) {
     console.error(error);
   }

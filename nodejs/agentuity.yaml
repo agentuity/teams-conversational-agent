@@ -24,28 +24,22 @@ development:
     files:
       - src/**
   # The command to run the development server
-  command: bun
+  command: node
   # The arguments to pass to the development server
   args:
-    - run
-    - --silent
     - --env-file=.env
-    - --env-file=.env.development
+    - --env-file-if-exists=.env.development
+    - --no-deprecation
     - .agentuity/index.js
 deployment:
-  command: bun
+  command: node
   args:
-    - run
-    - --no-install
-    - --prefer-offline
-    - --silent
-    - --no-macros
-    - --no-global-search-paths
-    - --report-uncaught-exception
     - --disable-sigusr1
     - --disallow-code-generation-from-strings
     - --no-addons
     - --no-deprecation
+    - --no-global-search-paths
+    - --report-uncaught-exception
     - .agentuity/index.js
   # You should tune the resources for the deployment
   resources:
@@ -62,9 +56,9 @@ deployment:
 # You should not need to change these value
 bundler:
   enabled: true
-  identifier: bunjs
+  identifier: nodejs
   language: javascript
-  runtime: bunjs
+  runtime: nodejs
   agents:
     dir: src/agents
   ignore:

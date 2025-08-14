@@ -9,7 +9,7 @@
     "format": "biome format --write .",
     "lint": "biome lint .",
     "prestart": "agentuity bundle",
-    "start": "bun run .agentuity/index.js"
+    "start": "node run .agentuity/index.js"
   },
   "keywords": [
     "agentuity",
