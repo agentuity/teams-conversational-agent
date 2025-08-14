@@ -9,9 +9,13 @@ export default async function Agent(
   ctx: AgentContext
 ) {
   ctx.logger.info('bobby 1');
-  // try {
-  //   new AgentuityTeamsAdapter(req, resp, ctx, TeamsConversationBot).process()
-  // } catch (error) {
-  //   console.error(error);
-  // }
+  try {
+   const result = await new AgentuityTeamsAdapter(req, resp, ctx, TeamsConversationBot).process()
+  } catch (error) {
+    console.error(error);
+  }
+  return resp.json({
+    type: 'text',
+    text: 'Hello, world!',
+  } as any);
 }
