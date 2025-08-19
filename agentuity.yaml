@@ -70,7 +70,7 @@ agents:
   - # The ID of the Agent which is automatically generated
     id: agent_6bea4429ff6a8864632b29e7791bf4e8
     # The name of the Agent which is editable
-    name: my agent
+    name: advanced-agent
   - id: agent_8b164fff3ae6ef7738bbb387e31c1005
     name: simple-agent
     description: simple-agent

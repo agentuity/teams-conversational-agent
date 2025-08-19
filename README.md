@@ -184,7 +184,7 @@ Type `@TeamsConversationBot` in Teams to see all available commands. You can mak
 ```
 ├── src/
 │   ├── agents/             # Agentuity agent implementations
-│   │   ├── my-agent/
+│   │   ├── advanced-agent/
 │   │   └── simple-agent/
 │   ├── bots/               # Teams bot logic
 │   │   └── teamsConversationBot.ts
@@ -195,7 +195,36 @@ Type `@TeamsConversationBot` in Teams to see all available commands. You can mak
 └── README.md             # This file
 ```
 
+## 🤖 Simple vs Advanced Agent
 
+This project includes two different agent implementations to demonstrate various approaches to Teams bot development:
+
+### Simple Agent (`src/agents/simple-agent/`)
+- **Purpose**: Basic AI chatbot functionality
+- **Features**: Direct LLM integration using Groq's LLaMA model
+- **Code Size**: ~20 lines
+- **Best For**: 
+  - Quick prototyping
+  - Basic question-answering bots
+  - Simple AI conversation flows
+  - Learning agent fundamentals
+
+### Advanced Agent (`src/agents/advanced-agent/`)
+- **Purpose**: Full-featured Teams conversation bot
+- **Features**: Comprehensive Teams integration with 15+ commands
+  - Adaptive cards and immersive reader
+  - User mentions and member management
+  - AI labels, citations, and feedback buttons
+  - Message reactions and edit tracking
+  - Channel and team event handling
+- **Code Size**: 600+ lines with robust error handling
+- **Best For**:
+  - Production deployments
+  - Complex Teams workflows
+  - Feature-rich conversation experiences
+  - Enterprise-grade bots
+
+**Quick Start**: Begin with the simple agent for basic AI chat, then switch to the advanced agent when you need Teams-specific features like adaptive cards, member management, or enterprise capabilities.
 
 ### Environment Management
 
